@@ -394,4 +394,30 @@ jobs:
           $('h').value = App.hour();
           const boxes = [...document.querySelectorAll('.c input')], chosen = App.days().split(',');
           const apply = () => App.settings(boxes.filter(b => b.checked).map(b => b.value).join(','), Number($('h').value));
-          boxes.fo
+          boxes.forEach(b => { b.checked = chosen.includes(b.value); b.onchange = apply; });
+          $('h').onchange = apply;
+          $('f').onsubmit = e => {
+            e.preventDefault();
+            const name = $('n').value.trim(), date = $('d').value;
+            if (!name || !date || new Date(date) > new Date()) return;
+            const p = { name, date, phone: $('t').value.trim(), kind: $('k').value, gift: $('g').value.trim() };
+            if (editing < 0) people.push(p); else people[editing] = p;
+            save(); reset(); render();
+          };
+          $('cancel').onclick = reset;
+          $('pick').onclick = () => App.pick();
+          $('share').onclick = () => App.send('', 'Doğum günlerini unutmamak için bir uygulama yaptım 🎂 Dener misin? https://github.com/cemrehesaptora-stack/Dogum-gunu/releases/latest/download/app-debug.apk');
+          render();
+          </script>
+          </html>
+          EOF
+      - name: APK derle
+        run: gradle assembleDebug --no-daemon || (sleep 60 && gradle assembleDebug --no-daemon)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iyi-ki-dogdun-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Indirme baglantisi
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "apk-$GITHUB_RUN_NUMBER" app/build/outputs/apk/debug/app-debug.apk --repo "$GITHUB_REPOSITORY" --title "Surum 3" --notes "Iyi ki Dogdun" --latest
