@@ -34,16 +34,32 @@ html.dark{color-scheme:dark}
 .dark li.soon{background:#3a3016;border-color:#c99a2e}
 .dark #new{background:#16301f;border-color:#2f8f55}
 .dark .shop{background:#3a3016;color:#ffe9ad}
+#add{width:100%;font-size:18px;padding:15px;margin:0 0 12px}
+.tools{display:flex;gap:8px}
+.tools input{flex:2;min-width:0}.tools select{flex:1;min-width:0}
+.who{display:flex;gap:12px;align-items:center}
+.who img,.avatar{width:54px;height:54px;border-radius:50%;object-fit:cover;flex:none}
+.avatar{display:flex;align-items:center;justify-content:center;background:#8b5cf6;color:#fff;font-size:22px}
+.who p{margin:4px 0}
+.who div{min-width:0}
+#face{width:80px;height:80px;border-radius:50%;object-fit:cover;display:block;margin:8px 0}
+.past{box-shadow:none;background:transparent;padding:6px 0;margin:0}
+.past summary{font-weight:normal}
+.dark .past{background:transparent}
 </style>
-<header><h1>İyi ki Doğdun 🎂</h1><small>Sürüm 11</small><p id="sum"></p></header>
+<header><h1>İyi ki Doğdun 🎂</h1><small>Sürüm 12</small><p id="sum"></p></header>
 <div id="new" hidden>
   <b>Yeni sürüm hazır 🎉</b>
   <p>Listen silinmez, üstüne kurulur.</p>
   <button type="button" id="get">⬇️ İndir ve güncelle</button>
 </div>
-<form id="f">
+<button type="button" id="add">➕ Kişi ekle</button>
+<form id="f" hidden>
   <button type="button" class="del" id="pick">📇 Rehberden seç</button>
-  <label>İsim<input id="n" required maxlength="40"></label>
+  <img id="face" alt="Seçilen fotoğraf" hidden>
+  <button type="button" class="del" id="photo">📷 Fotoğraf ekle</button>
+  <button type="button" class="del" id="nophoto" hidden>Fotoğrafı kaldır</button>
+  <label class="gap">İsim<input id="n" required maxlength="40"></label>
   <label>Doğum tarihi<input id="d" type="date" required></label>
   <label>WhatsApp numarası (isteğe bağlı)<input id="t" type="tel" placeholder="05xx xxx xx xx"></label>
   <label>Yakınlık<select id="k">
@@ -58,7 +74,7 @@ html.dark{color-scheme:dark}
   <label class="gap">Hediye ara<input id="q" type="search" enterkeyhint="search" maxlength="60" placeholder="İstediğini yaz: drone, forma…"></label>
   <button type="button" class="shop" id="find">🔍 Trendyol'da ara</button>
   <button id="ok">Kişi ekle</button>
-  <button type="button" class="del" id="cancel" hidden>Vazgeç</button>
+  <button type="button" class="del" id="cancel">Vazgeç</button>
 </form>
 <details>
   <summary>⚙️ Ayarlar</summary>
@@ -68,11 +84,15 @@ html.dark{color-scheme:dark}
   <label>Bildirim saati<select id="h"></select></label>
   <label>Görünüm<select id="theme"><option value="auto">Otomatik (telefona göre)</option><option value="light">Açık</option><option value="dark">Koyu</option></select></label>
 </details>
+<div class="tools" id="tools">
+  <input id="find-name" type="search" placeholder="🔍 İsim ara" aria-label="İsim ara">
+  <select id="filter" aria-label="Filtre"><option value="">Hepsi</option><option value="month">Bu ay</option><option value="a">Arkadaş</option><option value="s">Sevgili</option><option value="family">Aile</option><option value="w">İş</option></select>
+</div>
 <ul id="list"></ul>
 <details>
   <summary>☁️ Hesap ve yedekleme</summary>
   <p id="who"></p>
-  <p><small>Giriş yaparsan listen (isim, doğum tarihi, numara, hediye notu) Google Firebase'de saklanır.</small></p>
+  <p><small>Giriş yaparsan listen (isim, doğum tarihi, numara, hediye notu ve geçmişi) Google Firebase'de saklanır. Fotoğraflar yedeklenmez, yalnız bu telefonda kalır.</small></p>
   <button id="in">Google ile giriş yap</button>
   <button id="out" class="del">Çıkış yap</button>
   <button id="drop" class="del">Hesabımı ve yedeğimi sil</button>
@@ -159,10 +179,21 @@ function ideas() {
     return b;
   }));
 }
-let editing = -1;
+let editing = -1, photo = '';
+function face() {
+  $('face').hidden = $('nophoto').hidden = !photo;
+  if (photo) $('face').src = photo;
+  $('photo').textContent = photo ? '📷 Fotoğrafı değiştir' : '📷 Fotoğraf ekle';
+}
+function photoPicked(data) { photo = data; face(); show(); }
+function show() { $('f').hidden = false; $('add').hidden = true; }
+function hide() { reset(); $('f').hidden = true; $('add').hidden = false; }
+// Android geri tuşu: form açıksa kapatır.
+function goBack() { if ($('f').hidden) return false; hide(); return true; }
 function reset() {
+  photo = ''; face();
   editing = -1; $('f').reset(); pick = 0; own = ''; preview(); ideas(); links();
-  $('ok').textContent = 'Kişi ekle'; $('cancel').hidden = true;
+  $('ok').textContent = 'Kişi ekle';
 }
 function edit(i) {
   const p = people[i];
@@ -170,11 +201,12 @@ function edit(i) {
   $('n').value = p.name; $('d').value = p.date; $('t').value = p.phone || '';
   $('k').value = p.kind || 'a'; $('g').value = p.gift || '';
   pick = 0; own = p.msg || ''; preview(); ideas(); links();
-  $('ok').textContent = 'Değişikliği kaydet'; $('cancel').hidden = false;
+  photo = p.photo || ''; face(); show();
+  $('ok').textContent = 'Değişikliği kaydet';
   window.scrollTo(0, 0);
 }
 function picked(name, num) {
-  $('n').value = name.slice(0, 40); $('t').value = num; preview();
+  $('n').value = name.slice(0, 40); $('t').value = num; preview(); show();
 }
 const congratulate = p => App.send(phone(p.phone), fill(template(p), p.name));
 function greet() {
@@ -182,27 +214,113 @@ function greet() {
   if (p) congratulate(p);
 }
 function el(tag, text) { const e = document.createElement(tag); if (text) e.textContent = text; return e; }
+const FAMILY = ['m', 'b', 'c', 'f'];
+function matches(r) {
+  const q = $('find-name').value.trim().toLocaleLowerCase('tr-TR'), f = $('filter').value, k = r.p.kind || 'a';
+  if (q && !r.p.name.toLocaleLowerCase('tr-TR').includes(q)) return false;
+  if (!f) return true;
+  if (f === 'month') return r.date.getMonth() === new Date().getMonth() && r.date.getFullYear() === new Date().getFullYear();
+  return f === 'family' ? FAMILY.includes(k) : k === f;
+}
+function history(r) {
+  const box = el('details');
+  box.className = 'past';
+  box.append(el('summary', '📜 Geçmiş hediyeler (' + r.p.history.length + ')'));
+  r.p.history.forEach((h, n) => {
+    const line = el('p', h.year + ': ' + h.gift + ' '), x = el('button', 'Sil');
+    x.className = 'del';
+    x.onclick = () => { r.p.history.splice(n, 1); save(); render(); };
+    line.append(x);
+    box.append(line);
+  });
+  return box;
+}
+function item(r) {
+  const li = el('li'), top = el('div'), info = el('div');
+  const send = el('button', r.p.phone ? 'WhatsApp ile kutla' : 'Mesaj gönder'), del = el('button', 'Sil');
+  const art = el('button', '🎨 Kart gönder'), change = el('button', 'Düzenle');
+  if (r.days <= 7) li.className = 'soon';
+  del.className = change.className = art.className = 'del';
+  send.onclick = () => congratulate(r.p);
+  art.onclick = () => card(r.p);
+  change.onclick = () => edit(r.i);
+  del.onclick = () => {
+    if (del.textContent === 'Sil') { del.textContent = 'Emin misin? Sil'; return; }
+    people.splice(r.i, 1); hide(); save(); render();
+  };
+  top.className = 'who';
+  const pic = el(r.p.photo ? 'img' : 'span', r.p.photo ? '' : r.p.name.charAt(0).toLocaleUpperCase('tr-TR'));
+  if (r.p.photo) { pic.src = r.p.photo; pic.alt = r.p.name; } else pic.className = 'avatar';
+  const when = r.date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+  info.append(el('b', r.p.name), el('p', (r.days ? r.days + ' gün kaldı' : 'Bugün 🎉') + ' · ' + when + ' · ' + r.age + ' yaş'));
+  top.append(pic, info);
+  li.append(top);
+  if (r.p.gift) {
+    const got = el('button', '✅ Hediyeyi aldım');
+    got.className = 'del';
+    got.onclick = () => {
+      (r.p.history = r.p.history || []).unshift({ year: new Date().getFullYear(), gift: r.p.gift });
+      r.p.gift = '';
+      save(); hide(); render();
+    };
+    li.append(el('p', '🎁 ' + r.p.gift), ...shop(r.p.gift), got);
+  }
+  if (r.p.history && r.p.history.length) li.append(history(r));
+  li.append(send, art, change, del);
+  return li;
+}
 function render() {
   const rows = people.map((p, i) => ({ p, i, ...next(p.date) })).sort((a, b) => a.days - b.days);
   $('sum').textContent = rows.length ? people.length + ' kişi · en yakını ' + (rows[0].days ? rows[0].days + ' gün sonra' : 'bugün') : 'İlk kişiyi ekle';
-  $('list').replaceChildren(...rows.map(r => {
-    const li = el('li'), send = el('button', r.p.phone ? 'WhatsApp ile kutla' : 'Mesaj gönder'), del = el('button', 'Sil');
-    if (r.days <= 7) li.className = 'soon';
-    del.className = 'del';
-    send.onclick = () => congratulate(r.p);
-    del.onclick = () => {
-      if (del.textContent === 'Sil') { del.textContent = 'Emin misin? Sil'; return; }
-      people.splice(r.i, 1); reset(); save(); render();
-    };
-    const when = r.date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
-    li.append(el('b', r.p.name), el('p', (r.days ? r.days + ' gün kaldı' : 'Bugün 🎉') + ' · ' + when + ' · ' + r.age + ' yaş'));
-    if (r.p.gift) li.append(el('p', '🎁 ' + r.p.gift), ...shop(r.p.gift));
-    const change = el('button', 'Düzenle');
-    change.className = 'del';
-    change.onclick = () => edit(r.i);
-    li.append(send, change, del);
-    return li;
-  }));
+  $('tools').hidden = !rows.length;
+  const found = rows.filter(matches);
+  $('list').replaceChildren(...found.map(item));
+  if (rows.length && !found.length) $('list').append(el('li', 'Aramaya uyan kimse yok.'));
+}
+function wrap(c, text, width) {
+  const lines = [''];
+  for (const word of text.split(/\s+/)) {
+    const now = lines[lines.length - 1], both = now ? now + ' ' + word : word;
+    if (!now || c.measureText(both).width <= width) lines[lines.length - 1] = both;
+    else lines.push(word);
+  }
+  return lines;
+}
+// Kutlama kartını çizer ve paylaşım menüsüne gönderir.
+function card(p) {
+  const cv = document.createElement('canvas');
+  cv.width = 1080; cv.height = 1350;
+  const c = cv.getContext('2d');
+  const draw = img => {
+    const g = c.createLinearGradient(0, 0, 1080, 1350);
+    g.addColorStop(0, '#4b3fd1'); g.addColorStop(0.55, '#8b5cf6'); g.addColorStop(1, '#ec6fa9');
+    c.fillStyle = g; c.fillRect(0, 0, 1080, 1350);
+    const colors = ['#ffc43d', '#ffffff', '#6ee7b7', '#ff8fab'];
+    for (let i = 0; i < 90; i++) {
+      c.save();
+      c.translate((i * 397) % 1080, (i * 733) % 1350); c.rotate(i);
+      c.fillStyle = colors[i % 4]; c.globalAlpha = 0.75; c.fillRect(-9, -5, 18, 10);
+      c.restore();
+    }
+    c.textAlign = 'center'; c.fillStyle = '#fff';
+    c.font = 'bold 92px sans-serif'; c.fillText('İyi ki Doğdun', 540, 190);
+    if (img) {
+      c.save(); c.beginPath(); c.arc(540, 480, 210, 0, 7); c.clip();
+      c.drawImage(img, 330, 270, 420, 420); c.restore();
+      c.lineWidth = 14; c.strokeStyle = '#fff'; c.beginPath(); c.arc(540, 480, 210, 0, 7); c.stroke();
+    } else { c.font = '260px sans-serif'; c.fillText('🎂', 540, 580); }
+    c.font = 'bold 84px sans-serif'; c.fillText(p.name, 540, 820, 980);
+    let size = 52, lines;
+    do { c.font = size + 'px sans-serif'; lines = wrap(c, fill(template(p), p.name), 900); size -= 4; }
+    while (lines.length * size * 1.4 > 380 && size > 20);
+    lines.forEach((line, i) => c.fillText(line, 540, 930 + i * size * 1.45, 960));
+    App.shareImage(cv.toDataURL('image/png'));
+  };
+  if (!p.photo) return draw();
+  const img = new Image();
+  img.onload = () => draw(img);
+  img.onerror = () => draw();
+  img.src = p.photo;
 }
 for (let i = 0; i < 24; i++) $('h').add(new Option(String(i).padStart(2, '0') + ':00', i));
 $('h').value = App.hour();
@@ -220,10 +338,17 @@ $('f').onsubmit = e => {
   const p = { name, date, phone: $('t').value.trim(), kind: $('k').value, gift: $('g').value.trim() };
   const text = own || MSG[p.kind][pick];
   if (text !== MSG[p.kind][0]) p.msg = text;
+  if (photo) p.photo = photo;
+  if (editing >= 0 && people[editing].history) p.history = people[editing].history;
   if (editing < 0) people.push(p); else people[editing] = p;
-  save(); reset(); render();
+  save(); hide(); render();
 };
-$('cancel').onclick = reset;
+$('cancel').onclick = hide;
+$('add').onclick = () => { reset(); show(); };
+$('photo').onclick = () => App.photo();
+$('nophoto').onclick = () => { photo = ''; face(); };
+$('find-name').oninput = render;
+$('filter').onchange = render;
 $('n').oninput = preview;
 $('k').onchange = () => { pick = 0; own = ''; preview(); ideas(); };
 $('other').onclick = () => { own = ''; pick = (pick + 1) % MSG[$('k').value].length; preview(); };
@@ -245,7 +370,7 @@ function account() {
   $('in').hidden = !!mail; $('out').hidden = !mail; $('drop').hidden = !mail;
   $('drop').textContent = 'Hesabımı ve yedeğimi sil';
 }
-function reload() { people = JSON.parse(App.load()); reset(); render(); }
+function reload() { people = JSON.parse(App.load()); hide(); render(); }
 $('in').onclick = () => App.signIn();
 $('out').onclick = () => App.signOut();
 $('drop').onclick = () => {

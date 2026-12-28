@@ -35,6 +35,7 @@ public class Reminder extends BroadcastReceiver {
     }
 
     static synchronized void check(Context c) {
+        Widget.update(c);
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(
                 "dg", "Doğum günleri", NotificationManager.IMPORTANCE_DEFAULT));

@@ -1,6 +1,7 @@
 package com.iyiki.dogdun;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.database.Cursor;
@@ -8,10 +9,14 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.ContactsContract.CommonDataKinds.Phone;
+import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.widget.Toast;
+import androidx.core.content.FileProvider;
+import java.io.File;
+import java.io.FileOutputStream;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
@@ -71,7 +76,12 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int code, int result, Intent data) {
-        if (code != 2 || result != RESULT_OK || data == null) return;
+        if (result != RESULT_OK || data == null) return;
+        if (code == 3) {
+            loadPhoto(data.getData());
+            return;
+        }
+        if (code != 2) return;
         String[] columns = {Phone.DISPLAY_NAME, Phone.NUMBER};
         try (Cursor c = getContentResolver().query(data.getData(), columns, null, null, null)) {
             if (c != null && c.moveToFirst()) {
@@ -79,6 +89,28 @@ public class MainActivity extends Activity {
                         + JSONObject.quote(c.getString(1)) + ")", null);
             }
         }
+    }
+
+    /** Seçilen fotoğrafı küçük bir kare JPEG'e çevirip forma verir. */
+    private void loadPhoto(Uri uri) {
+        new Thread(() -> {
+            try {
+                String url = Photo.square(getContentResolver(), uri, 240);
+                runOnUiThread(() -> web.evaluateJavascript(
+                        "photoPicked(" + JSONObject.quote(url) + ")", null));
+            } catch (Exception e) {
+                android.util.Log.e("dg", "photo", e);
+                runOnUiThread(() -> Toast.makeText(this, "Fotoğraf açılamadı",
+                        Toast.LENGTH_SHORT).show());
+            }
+        }).start();
+    }
+
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("window.goBack ? goBack() : false", handled -> {
+            if (!"true".equals(handled)) finish();
+        });
     }
 
     @Override
@@ -152,6 +184,37 @@ public class MainActivity extends Activity {
                     .putString("days", days).putInt("hour", hour).apply();
             Reminder.schedule(MainActivity.this);
             Reminder.check(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void photo() {
+            try {
+                Intent pick = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*");
+                startActivityForResult(Intent.createChooser(pick, "Fotoğraf seç"), 3);
+            } catch (Exception e) {
+                android.util.Log.e("dg", "photo", e);
+            }
+        }
+
+        @JavascriptInterface
+        public void shareImage(String dataUrl) {
+            try {
+                File file = new File(getCacheDir(), "kart.png");
+                try (FileOutputStream out = new FileOutputStream(file)) {
+                    out.write(Base64.decode(dataUrl.substring(dataUrl.indexOf(',') + 1), Base64.DEFAULT));
+                }
+                Uri uri = FileProvider.getUriForFile(MainActivity.this,
+                        getPackageName() + ".files", file);
+                Intent send = new Intent(Intent.ACTION_SEND).setType("image/png")
+                        .putExtra(Intent.EXTRA_STREAM, uri)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                send.setClipData(ClipData.newRawUri("kart", uri));
+                startActivity(Intent.createChooser(send, "Kartı gönder"));
+            } catch (Exception e) {
+                android.util.Log.e("dg", "card", e);
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Kart oluşturulamadı",
+                        Toast.LENGTH_SHORT).show());
+            }
         }
 
         @JavascriptInterface

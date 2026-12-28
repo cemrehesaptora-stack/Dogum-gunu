@@ -57,9 +57,19 @@ class Account {
 
     private static Map<String, Object> data(String people) {
         Map<String, Object> map = new HashMap<>();
-        map.put("people", people);
+        map.put("people", withoutPhotos(people));
         map.put("updated", System.currentTimeMillis());
         return map;
+    }
+
+    private static String withoutPhotos(String people) {
+        try {
+            JSONArray list = new JSONArray(people);
+            for (int i = 0; i < list.length(); i++) list.getJSONObject(i).remove("photo");
+            return list.toString();
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     String email() {
