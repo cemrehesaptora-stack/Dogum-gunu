@@ -15,6 +15,7 @@ input,select{width:100%;font-size:16px;padding:10px;margin:4px 0 12px;border:1px
 .c input{width:auto;margin:0 4px 0 0}
 textarea{width:100%;font-size:16px;padding:10px;margin:4px 0 12px;border:1px solid #dcdcef;border-radius:8px}
 #ideas button{font-size:14px;padding:8px 12px}
+.shop{background:#fff3cf;color:#1c1b3a;font-size:14px;padding:8px 12px;margin-bottom:8px}
 .gap{display:block;margin-top:14px}
 .hint{margin:0 0 4px;font-size:14px}
 button{margin-top:4px;font-size:15px;border:0;border-radius:10px;padding:10px 14px;margin-right:8px;background:#4b3fd1;color:#fff}
@@ -24,7 +25,7 @@ li.soon{background:#fff3cf;border:2px solid #ffc43d}
 b{display:block;font-size:18px;overflow-wrap:anywhere}
 li p{margin:6px 0 10px}
 </style>
-<header><h1>İyi ki Doğdun 🎂</h1><small>Sürüm 6</small><p id="sum"></p></header>
+<header><h1>İyi ki Doğdun 🎂</h1><small>Sürüm 7</small><p id="sum"></p></header>
 <form id="f">
   <button type="button" class="del" id="pick">📇 Rehberden seç</button>
   <label>İsim<input id="n" required maxlength="40"></label>
@@ -38,6 +39,7 @@ li p{margin:6px 0 10px}
   <label class="gap">Hediye notu (isteğe bağlı)<textarea id="g" rows="2" maxlength="200"></textarea></label>
   <p class="hint">Hediye fikirleri (dokun, nota eklensin):</p>
   <div id="ideas"></div>
+  <div id="shops"></div>
   <button id="ok">Kişi ekle</button>
   <button type="button" class="del" id="cancel" hidden>Vazgeç</button>
 </form>
@@ -101,14 +103,25 @@ const MSG = {
       'İyi ki doğdunuz {ad}! Sağlık, huzur ve başarı dolu bir yıl olsun.']
 };
 const GIFTS = {
-  a: ['Kupa', 'Kitap', 'Kulaklık', 'Kutu oyunu', 'Tişört', 'Birlikte yemek'],
-  s: ['Çiçek', 'Takı', 'Parfüm', 'Fotoğraf albümü', 'Sürpriz akşam yemeği', 'El yazısı mektup'],
-  m: ['Çiçek', 'Şal', 'Takı', 'Bakım seti', 'Aile fotoğrafı çerçevesi', 'Birlikte kahvaltı'],
-  b: ['Saat', 'Cüzdan', 'Gömlek', 'Parfüm', 'Termos', 'Aile fotoğrafı çerçevesi'],
-  c: ['Kulaklık', 'Spor ayakkabı', 'Sırt çantası', 'Oyun', 'Kitap', 'Sinema bileti'],
-  f: ['Çiçek', 'Tatlı kutusu', 'Kupa', 'Bitki', 'Mum seti', 'Kitap'],
-  w: ['Ajanda', 'Kalem', 'Kahve seti', 'Masa bitkisi', 'Çikolata']
+  a: ['Kupa', 'Kitap', 'Kulaklık', 'Kutu oyunu', 'Tişört', 'Powerbank', 'Bluetooth hoparlör', 'Parfüm', 'Birlikte yemek'],
+  s: ['Çiçek', 'Takı', 'Parfüm', 'Kişiye özel kolye', 'Fotoğraf albümü', 'Saat', 'Peluş ayıcık', 'Sürpriz akşam yemeği', 'El yazısı mektup'],
+  m: ['Çiçek', 'Şal', 'Takı', 'Cilt bakım seti', 'Türk kahvesi makinesi', 'Kol çantası', 'Fotoğraf çerçevesi', 'Birlikte kahvaltı'],
+  b: ['Saat', 'Cüzdan', 'Gömlek', 'Parfüm', 'Termos', 'Tıraş makinesi', 'Kemer', 'Fotoğraf çerçevesi'],
+  c: ['Kulaklık', 'Spor ayakkabı', 'Sırt çantası', 'Oyuncu mouse', 'Kapüşonlu sweatshirt', 'Akıllı bileklik', 'Kitap', 'Sinema bileti'],
+  f: ['Çiçek', 'Tatlı kutusu', 'Kupa', 'Saksı bitkisi', 'Mum seti', 'Battaniye', 'Kitap'],
+  w: ['Ajanda', 'Kalem seti', 'Kahve seti', 'Masa bitkisi', 'Çikolata kutusu']
 };
+// Satın alınacak bir şey olmayanlar için mağaza düğmesi gösterilmez.
+const NO_SHOP = ['Birlikte yemek', 'Birlikte kahvaltı', 'Sürpriz akşam yemeği', 'El yazısı mektup', 'Sinema bileti'];
+function shop(note) {
+  return (note || '').split(',').map(x => x.trim()).filter(x => x && !NO_SHOP.includes(x)).map(x => {
+    const b = el('button', '🛒 ' + x + ' bak');
+    b.type = 'button'; b.className = 'shop';
+    b.onclick = () => App.shop(x);
+    return b;
+  });
+}
+const links = () => $('shops').replaceChildren(...shop($('g').value));
 const template = p => p.msg || MSG[MSG[p.kind] ? p.kind : 'a'][0];
 const fill = (text, name) => text.replaceAll('{ad}', () => name);
 // pick: seçili öneri; own: kullanıcının kendi yazdığı metin ({ad} ile saklanır)
@@ -123,13 +136,14 @@ function ideas() {
     b.onclick = () => {
       const now = $('g').value.trim();
       if (!now.includes(g)) $('g').value = (now ? now + ', ' + g : g).slice(0, 200);
+      links();
     };
     return b;
   }));
 }
 let editing = -1;
 function reset() {
-  editing = -1; $('f').reset(); pick = 0; own = ''; preview(); ideas();
+  editing = -1; $('f').reset(); pick = 0; own = ''; preview(); ideas(); links();
   $('ok').textContent = 'Kişi ekle'; $('cancel').hidden = true;
 }
 function edit(i) {
@@ -137,7 +151,7 @@ function edit(i) {
   editing = i;
   $('n').value = p.name; $('d').value = p.date; $('t').value = p.phone || '';
   $('k').value = p.kind || 'a'; $('g').value = p.gift || '';
-  pick = 0; own = p.msg || ''; preview(); ideas();
+  pick = 0; own = p.msg || ''; preview(); ideas(); links();
   $('ok').textContent = 'Değişikliği kaydet'; $('cancel').hidden = false;
   window.scrollTo(0, 0);
 }
@@ -164,7 +178,7 @@ function render() {
     };
     const when = r.date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
     li.append(el('b', r.p.name), el('p', (r.days ? r.days + ' gün kaldı' : 'Bugün 🎉') + ' · ' + when + ' · ' + r.age + ' yaş'));
-    if (r.p.gift) li.append(el('p', '🎁 ' + r.p.gift));
+    if (r.p.gift) li.append(el('p', '🎁 ' + r.p.gift), ...shop(r.p.gift));
     const change = el('button', 'Düzenle');
     change.className = 'del';
     change.onclick = () => edit(r.i);
@@ -192,6 +206,7 @@ $('cancel').onclick = reset;
 $('n').oninput = preview;
 $('k').onchange = () => { pick = 0; own = ''; preview(); ideas(); };
 $('other').onclick = () => { own = ''; pick = (pick + 1) % MSG[$('k').value].length; preview(); };
+$('g').oninput = links;
 $('msg').oninput = () => {
   const name = $('n').value.trim(), v = $('msg').value;
   own = name ? v.split(name).join('{ad}') : v;

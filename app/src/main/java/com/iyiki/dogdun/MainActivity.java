@@ -145,6 +145,16 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void shop(String query) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://www.trendyol.com/sr?q=" + Uri.encode(query))));
+            } catch (Exception e) {
+                android.util.Log.e("dg", "shop", e);
+            }
+        }
+
+        @JavascriptInterface
         public void send(String phone, String text) {
             if (!phone.isEmpty()) {
                 try {
