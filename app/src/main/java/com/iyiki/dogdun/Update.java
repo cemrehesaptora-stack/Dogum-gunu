@@ -20,7 +20,7 @@ class Update {
     private static final String REPO = "https://github.com/cemrehesaptora-stack/Dogum-gunu";
     private static final String API =
             "https://api.github.com/repos/cemrehesaptora-stack/Dogum-gunu/releases/latest";
-    private static final long HOUR = 60 * 60 * 1000;
+    private static final long WAIT = 15 * 60 * 1000;
 
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("dg", Context.MODE_PRIVATE);
@@ -46,7 +46,7 @@ class Update {
     static void check(Context c, Runnable done) {
         new Thread(() -> {
             try {
-                if (System.currentTimeMillis() - prefs(c).getLong("asked", 0) >= HOUR) fetch(c);
+                if (System.currentTimeMillis() - prefs(c).getLong("asked", 0) >= WAIT) fetch(c);
                 notifyOnce(c);
             } catch (Exception e) {
                 Log.e("dg", "update", e);
