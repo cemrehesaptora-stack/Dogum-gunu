@@ -16,6 +16,7 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     private WebView web;
     private Account account;
+    private String greet = "";
 
     @Override
     protected void onCreate(Bundle state) {
@@ -24,6 +25,7 @@ public class MainActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true);
         web.setWebChromeClient(new WebChromeClient());
         account = new Account(this, web);
+        takeGreeting(getIntent());
         web.addJavascriptInterface(new Bridge(), "App");
         web.loadUrl("file:///android_asset/index.html");
         setContentView(web);
@@ -32,6 +34,21 @@ public class MainActivity extends Activity {
         }
         Reminder.schedule(this);
         Reminder.check(this);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        takeGreeting(intent);
+        web.evaluateJavascript("window.greet && greet()", null);
+    }
+
+    /** Bildirimden gelen kişiyi bir kez alır; son uygulamalardan açınca tekrarlanmaz. */
+    private void takeGreeting(Intent intent) {
+        if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        String value = intent.getStringExtra("greet");
+        if (value != null) greet = value;
+        intent.removeExtra("greet");
     }
 
     @Override
@@ -80,6 +97,13 @@ public class MainActivity extends Activity {
             getSharedPreferences("dg", MODE_PRIVATE).edit().putString("people", json).apply();
             Reminder.check(MainActivity.this);
             Account.push(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String greeting() {
+            String value = greet;
+            greet = "";
+            return value;
         }
 
         @JavascriptInterface

@@ -57,17 +57,25 @@ public class Reminder extends BroadcastReceiver {
                 if (step < 0) continue;
                 String key = name + born + next + "_" + step;
                 if (prefs.getBoolean(key, false)) continue;
-                String text = days == 0 ? "Bugün " + name + " için doğum günü!"
+                String text = days == 0 ? "Bugün " + name + " için doğum günü! Kutlamak için dokun 🎉"
                         : name + ": doğum gününe " + days + " gün kaldı";
-                PendingIntent open = PendingIntent.getActivity(c, 0,
-                        new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-                nm.notify(key.hashCode(), new Notification.Builder(c, "dg")
+                // Doğum günü bildirimi, dokununca o kişiyi kutlama ekranını açar.
+                Intent intent = new Intent(c, MainActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                if (days == 0) intent.putExtra("greet", name + "|" + person.getString("date"));
+                PendingIntent open = PendingIntent.getActivity(c, days == 0 ? key.hashCode() : 0,
+                        intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                Notification.Builder note = new Notification.Builder(c, "dg")
                         .setSmallIcon(android.R.drawable.ic_popup_reminder)
                         .setContentTitle("İyi ki Doğdun")
                         .setContentText(text)
+                        .setStyle(new Notification.BigTextStyle().bigText(text))
                         .setContentIntent(open)
-                        .setAutoCancel(true)
-                        .build());
+                        .setAutoCancel(true);
+                if (days == 0) {
+                    note.addAction(new Notification.Action.Builder(null, "Kutla 🎉", open).build());
+                }
+                nm.notify(key.hashCode(), note.build());
                 prefs.edit().putBoolean(key, true).apply();
             }
         } catch (Exception e) {

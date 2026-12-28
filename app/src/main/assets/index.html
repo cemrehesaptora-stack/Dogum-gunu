@@ -21,7 +21,7 @@ li.soon{background:#fff3cf;border:2px solid #ffc43d}
 b{display:block;font-size:18px;overflow-wrap:anywhere}
 li p{margin:6px 0 10px}
 </style>
-<header><h1>İyi ki Doğdun 🎂</h1><small>Sürüm 4</small><p id="sum"></p></header>
+<header><h1>İyi ki Doğdun 🎂</h1><small>Sürüm 5</small><p id="sum"></p></header>
 <form id="f">
   <button type="button" class="del" id="pick">📇 Rehberden seç</button>
   <label>İsim<input id="n" required maxlength="40"></label>
@@ -89,6 +89,11 @@ function edit(i) {
 function picked(name, num) {
   $('n').value = name.slice(0, 40); $('t').value = num;
 }
+const congratulate = p => App.send(phone(p.phone), MSG[p.kind || 'a'].replace('{ad}', () => p.name));
+function greet() {
+  const key = App.greeting(), p = key && people.find(x => x.name + '|' + x.date === key);
+  if (p) congratulate(p);
+}
 function el(tag, text) { const e = document.createElement(tag); if (text) e.textContent = text; return e; }
 function render() {
   const rows = people.map((p, i) => ({ p, i, ...next(p.date) })).sort((a, b) => a.days - b.days);
@@ -97,7 +102,7 @@ function render() {
     const li = el('li'), send = el('button', r.p.phone ? 'WhatsApp ile kutla' : 'Mesaj gönder'), del = el('button', 'Sil');
     if (r.days <= 7) li.className = 'soon';
     del.className = 'del';
-    send.onclick = () => App.send(phone(r.p.phone), MSG[r.p.kind || 'a'].replace('{ad}', () => r.p.name));
+    send.onclick = () => congratulate(r.p);
     del.onclick = () => {
       if (del.textContent === 'Sil') { del.textContent = 'Emin misin? Sil'; return; }
       people.splice(r.i, 1); reset(); save(); render();
@@ -144,5 +149,6 @@ $('drop').onclick = () => {
 };
 account();
 render();
+greet();
 </script>
 </html>
