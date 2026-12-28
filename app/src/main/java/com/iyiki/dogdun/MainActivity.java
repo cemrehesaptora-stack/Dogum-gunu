@@ -2,6 +2,7 @@ package com.iyiki.dogdun;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -17,9 +18,16 @@ public class MainActivity extends Activity {
     private WebView web;
     private Account account;
     private String greet = "";
+    private boolean dark;
 
     @Override
     protected void onCreate(Bundle state) {
+        // Tema, pencere çizilmeden önce seçilir (tarih seçici de buna uyar).
+        String theme = getSharedPreferences("dg", MODE_PRIVATE).getString("theme", "auto");
+        int night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        dark = theme.equals("dark") || theme.equals("auto") && night == Configuration.UI_MODE_NIGHT_YES;
+        setTheme(dark ? android.R.style.Theme_Material_NoActionBar
+                : android.R.style.Theme_Material_Light_NoActionBar);
         super.onCreate(state);
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
@@ -144,6 +152,22 @@ public class MainActivity extends Activity {
                     .putString("days", days).putInt("hour", hour).apply();
             Reminder.schedule(MainActivity.this);
             Reminder.check(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public boolean dark() {
+            return dark;
+        }
+
+        @JavascriptInterface
+        public String theme() {
+            return getSharedPreferences("dg", MODE_PRIVATE).getString("theme", "auto");
+        }
+
+        @JavascriptInterface
+        public void setTheme(String theme) {
+            getSharedPreferences("dg", MODE_PRIVATE).edit().putString("theme", theme).apply();
+            runOnUiThread(MainActivity.this::recreate);
         }
 
         @JavascriptInterface
