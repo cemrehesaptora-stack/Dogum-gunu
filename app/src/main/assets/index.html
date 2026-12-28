@@ -14,6 +14,9 @@ input,select{width:100%;font-size:16px;padding:10px;margin:4px 0 12px;border:1px
 .c{display:inline-block;margin:12px 14px 12px 0}
 .c input{width:auto;margin:0 4px 0 0}
 textarea{width:100%;font-size:16px;padding:10px;margin:4px 0 12px;border:1px solid #dcdcef;border-radius:8px}
+#ideas button{font-size:14px;padding:8px 12px}
+.gap{display:block;margin-top:14px}
+.hint{margin:0 0 4px;font-size:14px}
 button{margin-top:4px;font-size:15px;border:0;border-radius:10px;padding:10px 14px;margin-right:8px;background:#4b3fd1;color:#fff}
 .del{background:#ececf6;color:#4b3fd1}
 ul{list-style:none;padding:0}
@@ -21,14 +24,20 @@ li.soon{background:#fff3cf;border:2px solid #ffc43d}
 b{display:block;font-size:18px;overflow-wrap:anywhere}
 li p{margin:6px 0 10px}
 </style>
-<header><h1>İyi ki Doğdun 🎂</h1><small>Sürüm 5</small><p id="sum"></p></header>
+<header><h1>İyi ki Doğdun 🎂</h1><small>Sürüm 6</small><p id="sum"></p></header>
 <form id="f">
   <button type="button" class="del" id="pick">📇 Rehberden seç</button>
   <label>İsim<input id="n" required maxlength="40"></label>
   <label>Doğum tarihi<input id="d" type="date" required></label>
   <label>WhatsApp numarası (isteğe bağlı)<input id="t" type="tel" placeholder="05xx xxx xx xx"></label>
-  <label>Yakınlık<select id="k"><option value="a">Arkadaş</option><option value="f">Aile</option><option value="w">İş</option></select></label>
-  <label>Hediye notu (isteğe bağlı)<textarea id="g" rows="2" maxlength="200"></textarea></label>
+  <label>Yakınlık<select id="k">
+    <option value="a">Arkadaş</option><option value="s">Sevgili</option><option value="m">Anne</option><option value="b">Baba</option><option value="c">Kardeş</option><option value="f">Aile</option><option value="w">İş</option>
+  </select></label>
+  <label>Kutlama mesajı<textarea id="msg" rows="4" maxlength="500"></textarea></label>
+  <button type="button" class="del" id="other">🔄 Başka mesaj öner</button>
+  <label class="gap">Hediye notu (isteğe bağlı)<textarea id="g" rows="2" maxlength="200"></textarea></label>
+  <p class="hint">Hediye fikirleri (dokun, nota eklensin):</p>
+  <div id="ideas"></div>
   <button id="ok">Kişi ekle</button>
   <button type="button" class="del" id="cancel" hidden>Vazgeç</button>
 </form>
@@ -69,13 +78,58 @@ function phone(s) {
   return x;
 }
 const MSG = {
-  a: 'İyi ki doğdun {ad}! Nice mutlu yıllara 🎉',
-  f: 'Canım {ad}, doğum günün kutlu olsun! İyi ki varsın ❤️',
-  w: 'Sayın {ad}, doğum gününüzü kutlar, sağlıklı ve mutlu bir yıl dilerim.'
+  a: ['İyi ki doğdun {ad}! Nice mutlu yıllara 🎉',
+      '{ad}, bir yaş daha büyüdün ama hâlâ aynı delisin 😄 İyi ki varsın, doğum günün kutlu olsun! 🥳',
+      'Doğum günün kutlu olsun {ad}! Güldüğümüz günler hiç bitmesin, iyi ki arkadaşımsın 🤝'],
+  s: ['İyi ki doğdun sevgilim ❤️ Hayatıma girdiğin günden beri her şey daha güzel. Nice yıllarımız olsun.',
+      '{ad}, bugün benim için de bayram. Çünkü sen doğdun 🥰 Seni çok seviyorum.',
+      'Doğum günün kutlu olsun aşkım 🌹 Yeni yaşında da elini hiç bırakmayacağım.'],
+  m: ['Canım annem, iyi ki doğdun ❤️ Senin sevgin benim en büyük şansım. Ellerinden öperim.',
+      'Annem, doğum günün kutlu olsun 🌷 Sağlıkla, huzurla, hep yanımda ol.',
+      'Dünyanın en güzel kalpli annesine: İyi ki varsın, iyi ki benim annemsin 🥰'],
+  b: ['Canım babam, doğum günün kutlu olsun ❤️ Arkamda durduğun için hep güçlüyüm.',
+      'Babacığım, iyi ki doğdun 🎂 Sağlıklı, huzurlu nice yılların olsun. Ellerinden öperim.',
+      'İlk kahramanım, iyi ki varsın baba. Nice mutlu yaşlara! 💪'],
+  c: ['İyi ki doğdun kardeşim {ad}! Kavgamız da sevgimiz de eksik olmasın 😄❤️',
+      '{ad}, iyi ki benim kardeşimsin. Ne olursa olsun yanındayım, doğum günün kutlu olsun 🎉',
+      'Evin en tatlı baş belası, nice yaşlara! Pastadan büyük dilim bugün senin 🍰'],
+  f: ['Canım {ad}, doğum günün kutlu olsun! İyi ki varsın ❤️',
+      '{ad}, ailemizin neşesi, yeni yaşın sağlık ve mutluluk getirsin 🌸',
+      'Nice mutlu yıllara {ad}! Hep birlikte, sağlıkla nice doğum günlerine 🎂'],
+  w: ['Sayın {ad}, doğum gününüzü kutlar, sağlıklı ve mutlu bir yıl dilerim.',
+      '{ad}, doğum gününüz kutlu olsun! Yeni yaşınızda başarılarınızın devamını dilerim.',
+      'İyi ki doğdunuz {ad}! Sağlık, huzur ve başarı dolu bir yıl olsun.']
 };
+const GIFTS = {
+  a: ['Kupa', 'Kitap', 'Kulaklık', 'Kutu oyunu', 'Tişört', 'Birlikte yemek'],
+  s: ['Çiçek', 'Takı', 'Parfüm', 'Fotoğraf albümü', 'Sürpriz akşam yemeği', 'El yazısı mektup'],
+  m: ['Çiçek', 'Şal', 'Takı', 'Bakım seti', 'Aile fotoğrafı çerçevesi', 'Birlikte kahvaltı'],
+  b: ['Saat', 'Cüzdan', 'Gömlek', 'Parfüm', 'Termos', 'Aile fotoğrafı çerçevesi'],
+  c: ['Kulaklık', 'Spor ayakkabı', 'Sırt çantası', 'Oyun', 'Kitap', 'Sinema bileti'],
+  f: ['Çiçek', 'Tatlı kutusu', 'Kupa', 'Bitki', 'Mum seti', 'Kitap'],
+  w: ['Ajanda', 'Kalem', 'Kahve seti', 'Masa bitkisi', 'Çikolata']
+};
+const template = p => p.msg || MSG[MSG[p.kind] ? p.kind : 'a'][0];
+const fill = (text, name) => text.replaceAll('{ad}', () => name);
+// pick: seçili öneri; own: kullanıcının kendi yazdığı metin ({ad} ile saklanır)
+let pick = 0, own = '';
+function preview() {
+  $('msg').value = fill(own || MSG[$('k').value][pick], $('n').value.trim() || '…');
+}
+function ideas() {
+  $('ideas').replaceChildren(...GIFTS[$('k').value].map(g => {
+    const b = el('button', g);
+    b.type = 'button'; b.className = 'del';
+    b.onclick = () => {
+      const now = $('g').value.trim();
+      if (!now.includes(g)) $('g').value = (now ? now + ', ' + g : g).slice(0, 200);
+    };
+    return b;
+  }));
+}
 let editing = -1;
 function reset() {
-  editing = -1; $('f').reset();
+  editing = -1; $('f').reset(); pick = 0; own = ''; preview(); ideas();
   $('ok').textContent = 'Kişi ekle'; $('cancel').hidden = true;
 }
 function edit(i) {
@@ -83,13 +137,14 @@ function edit(i) {
   editing = i;
   $('n').value = p.name; $('d').value = p.date; $('t').value = p.phone || '';
   $('k').value = p.kind || 'a'; $('g').value = p.gift || '';
+  pick = 0; own = p.msg || ''; preview(); ideas();
   $('ok').textContent = 'Değişikliği kaydet'; $('cancel').hidden = false;
   window.scrollTo(0, 0);
 }
 function picked(name, num) {
-  $('n').value = name.slice(0, 40); $('t').value = num;
+  $('n').value = name.slice(0, 40); $('t').value = num; preview();
 }
-const congratulate = p => App.send(phone(p.phone), MSG[p.kind || 'a'].replace('{ad}', () => p.name));
+const congratulate = p => App.send(phone(p.phone), fill(template(p), p.name));
 function greet() {
   const key = App.greeting(), p = key && people.find(x => x.name + '|' + x.date === key);
   if (p) congratulate(p);
@@ -128,10 +183,20 @@ $('f').onsubmit = e => {
   const name = $('n').value.trim(), date = $('d').value;
   if (!name || !date || new Date(date) > new Date()) return;
   const p = { name, date, phone: $('t').value.trim(), kind: $('k').value, gift: $('g').value.trim() };
+  const text = own || MSG[p.kind][pick];
+  if (text !== MSG[p.kind][0]) p.msg = text;
   if (editing < 0) people.push(p); else people[editing] = p;
   save(); reset(); render();
 };
 $('cancel').onclick = reset;
+$('n').oninput = preview;
+$('k').onchange = () => { pick = 0; own = ''; preview(); ideas(); };
+$('other').onclick = () => { own = ''; pick = (pick + 1) % MSG[$('k').value].length; preview(); };
+$('msg').oninput = () => {
+  const name = $('n').value.trim(), v = $('msg').value;
+  own = name ? v.split(name).join('{ad}') : v;
+};
+preview(); ideas();
 $('pick').onclick = () => App.pick();
 $('share').onclick = () => App.send('', 'Doğum günlerini unutmamak için bir uygulama yaptım 🎂 Dener misin? https://github.com/cemrehesaptora-stack/Dogum-gunu/releases/latest/download/app-debug.apk');
 function account() {
