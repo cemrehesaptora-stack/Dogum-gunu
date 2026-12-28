@@ -20,6 +20,8 @@ public class Reminder extends BroadcastReceiver {
     public void onReceive(Context c, Intent i) {
         schedule(c);
         check(c);
+        PendingResult pending = goAsync();
+        Update.check(c, pending::finish);
     }
 
     static void schedule(Context c) {

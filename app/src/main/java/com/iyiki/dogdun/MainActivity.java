@@ -57,6 +57,8 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.render && render()", null);
         Reminder.check(this);
         account.sync();
+        Update.check(this, () -> runOnUiThread(
+                () -> web.evaluateJavascript("window.updates && updates()", null)));
     }
 
     @Override
@@ -142,6 +144,20 @@ public class MainActivity extends Activity {
                     .putString("days", days).putInt("hour", hour).apply();
             Reminder.schedule(MainActivity.this);
             Reminder.check(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public boolean hasUpdate() {
+            return Update.available(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void download() {
+            try {
+                startActivity(Update.download());
+            } catch (Exception e) {
+                android.util.Log.e("dg", "download", e);
+            }
         }
 
         @JavascriptInterface

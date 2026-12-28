@@ -8,6 +8,7 @@ body{font-family:sans-serif;background:#f3f4fb;color:#1c1b3a;margin:0;padding:16
 header{background:linear-gradient(135deg,#4b3fd1,#8b5cf6);color:#fff;border-radius:20px;padding:20px;margin-bottom:14px}
 h1{margin:0;font-size:26px}
 header p{margin:6px 0 0}
+#new{background:#dcf7e3;border:2px solid #34b868;border-radius:16px;padding:14px;margin:0 0 10px}
 form,li,details{background:#fff;border-radius:16px;padding:14px;margin:0 0 10px;box-shadow:0 2px 8px #1c1b3a14}
 summary{font-weight:bold}
 input,select{width:100%;font-size:16px;padding:10px;margin:4px 0 12px;border:1px solid #dcdcef;border-radius:8px;background:#fff}
@@ -25,7 +26,12 @@ li.soon{background:#fff3cf;border:2px solid #ffc43d}
 b{display:block;font-size:18px;overflow-wrap:anywhere}
 li p{margin:6px 0 10px}
 </style>
-<header><h1>İyi ki Doğdun 🎂</h1><small>Sürüm 8</small><p id="sum"></p></header>
+<header><h1>İyi ki Doğdun 🎂</h1><small>Sürüm 9</small><p id="sum"></p></header>
+<div id="new" hidden>
+  <b>Yeni sürüm hazır 🎉</b>
+  <p>Listen silinmez, üstüne kurulur.</p>
+  <button type="button" id="get">⬇️ İndir ve güncelle</button>
+</div>
 <form id="f">
   <button type="button" class="del" id="pick">📇 Rehberden seç</button>
   <label>İsim<input id="n" required maxlength="40"></label>
@@ -233,6 +239,9 @@ $('drop').onclick = () => {
   if ($('drop').textContent !== 'Emin misin? Sil') { $('drop').textContent = 'Emin misin? Sil'; return; }
   App.deleteAccount();
 };
+function updates() { $('new').hidden = !App.hasUpdate(); }
+$('get').onclick = () => App.download();
+updates();
 account();
 render();
 greet();
