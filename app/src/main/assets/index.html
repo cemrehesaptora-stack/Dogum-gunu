@@ -25,7 +25,7 @@ li.soon{background:#fff3cf;border:2px solid #ffc43d}
 b{display:block;font-size:18px;overflow-wrap:anywhere}
 li p{margin:6px 0 10px}
 </style>
-<header><h1>İyi ki Doğdun 🎂</h1><small>Sürüm 7</small><p id="sum"></p></header>
+<header><h1>İyi ki Doğdun 🎂</h1><small>Sürüm 8</small><p id="sum"></p></header>
 <form id="f">
   <button type="button" class="del" id="pick">📇 Rehberden seç</button>
   <label>İsim<input id="n" required maxlength="40"></label>
@@ -40,6 +40,8 @@ li p{margin:6px 0 10px}
   <p class="hint">Hediye fikirleri (dokun, nota eklensin):</p>
   <div id="ideas"></div>
   <div id="shops"></div>
+  <label class="gap">Hediye ara<input id="q" type="search" enterkeyhint="search" maxlength="60" placeholder="İstediğini yaz: drone, forma…"></label>
+  <button type="button" class="shop" id="find">🔍 Trendyol'da ara</button>
   <button id="ok">Kişi ekle</button>
   <button type="button" class="del" id="cancel" hidden>Vazgeç</button>
 </form>
@@ -207,6 +209,10 @@ $('n').oninput = preview;
 $('k').onchange = () => { pick = 0; own = ''; preview(); ideas(); };
 $('other').onclick = () => { own = ''; pick = (pick + 1) % MSG[$('k').value].length; preview(); };
 $('g').oninput = links;
+const search = () => { const q = $('q').value.trim(); if (q) App.shop(q); else $('q').focus(); };
+$('find').onclick = search;
+// Klavyedeki ara tuşu kişiyi kaydetmesin, arama yapsın.
+$('q').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); search(); } };
 $('msg').oninput = () => {
   const name = $('n').value.trim(), v = $('msg').value;
   own = name ? v.split(name).join('{ad}') : v;
