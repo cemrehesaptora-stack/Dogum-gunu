@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "685132697673",
+    "project_id": "iyi-ki-dogdun-545f7",
+    "storage_bucket": "iyi-ki-dogdun-545f7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:685132697673:android:9ea33508aafc51c3b46f98",
+        "android_client_info": {
+          "package_name": "com.iyiki.dogdun"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "685132697673-mrsudn2dt8fif426nij7hluedhtr3hmd.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.iyiki.dogdun",
+            "certificate_hash": "8df55316ad2ee530f8300b9d9780d76eecee7af0"
+          }
+        },
+        {
+          "client_id": "685132697673-cvmaqsahjdds2161oj73kunpmmlre5s8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAoFU07H67zxQ5SYnoy5T85XJmag4ILLB8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "685132697673-cvmaqsahjdds2161oj73kunpmmlre5s8.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

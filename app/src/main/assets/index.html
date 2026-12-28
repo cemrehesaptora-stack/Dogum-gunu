@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+body{font-family:sans-serif;background:#f3f4fb;color:#1c1b3a;margin:0;padding:16px}
+header{background:linear-gradient(135deg,#4b3fd1,#8b5cf6);color:#fff;border-radius:20px;padding:20px;margin-bottom:14px}
+h1{margin:0;font-size:26px}
+header p{margin:6px 0 0}
+form,li,details{background:#fff;border-radius:16px;padding:14px;margin:0 0 10px;box-shadow:0 2px 8px #1c1b3a14}
+summary{font-weight:bold}
+input,select{width:100%;font-size:16px;padding:10px;margin:4px 0 12px;border:1px solid #dcdcef;border-radius:8px;background:#fff}
+.c{display:inline-block;margin:12px 14px 12px 0}
+.c input{width:auto;margin:0 4px 0 0}
+textarea{width:100%;font-size:16px;padding:10px;margin:4px 0 12px;border:1px solid #dcdcef;border-radius:8px}
+button{margin-top:4px;font-size:15px;border:0;border-radius:10px;padding:10px 14px;margin-right:8px;background:#4b3fd1;color:#fff}
+.del{background:#ececf6;color:#4b3fd1}
+ul{list-style:none;padding:0}
+li.soon{background:#fff3cf;border:2px solid #ffc43d}
+b{display:block;font-size:18px;overflow-wrap:anywhere}
+li p{margin:6px 0 10px}
+</style>
+<header><h1>İyi ki Doğdun 🎂</h1><small>Sürüm 4</small><p id="sum"></p></header>
+<form id="f">
+  <button type="button" class="del" id="pick">📇 Rehberden seç</button>
+  <label>İsim<input id="n" required maxlength="40"></label>
+  <label>Doğum tarihi<input id="d" type="date" required></label>
+  <label>WhatsApp numarası (isteğe bağlı)<input id="t" type="tel" placeholder="05xx xxx xx xx"></label>
+  <label>Yakınlık<select id="k"><option value="a">Arkadaş</option><option value="f">Aile</option><option value="w">İş</option></select></label>
+  <label>Hediye notu (isteğe bağlı)<textarea id="g" rows="2" maxlength="200"></textarea></label>
+  <button id="ok">Kişi ekle</button>
+  <button type="button" class="del" id="cancel" hidden>Vazgeç</button>
+</form>
+<details>
+  <summary>⚙️ Hatırlatma ayarları</summary>
+  <label class="c"><input type="checkbox" value="7">1 hafta</label>
+  <label class="c"><input type="checkbox" value="3">3 gün</label>
+  <label class="c"><input type="checkbox" value="1">1 gün önce</label>
+  <label>Bildirim saati<select id="h"></select></label>
+</details>
+<ul id="list"></ul>
+<details>
+  <summary>☁️ Hesap ve yedekleme</summary>
+  <p id="who"></p>
+  <p><small>Giriş yaparsan listen (isim, doğum tarihi, numara, hediye notu) Google Firebase'de saklanır.</small></p>
+  <button id="in">Google ile giriş yap</button>
+  <button id="out" class="del">Çıkış yap</button>
+  <button id="drop" class="del">Hesabımı ve yedeğimi sil</button>
+</details>
+<button id="share">💌 Arkadaşına öner</button>
+<script>
+const $ = id => document.getElementById(id);
+let people = JSON.parse(App.load());
+const save = () => App.save(JSON.stringify(people));
+function next(s) {
+  const [y, m, d] = s.split('-').map(Number), now = new Date();
+  const t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const on = yr => { const x = new Date(yr, m - 1, d); return x.getMonth() === m - 1 ? x : new Date(yr, 1, 28); };
+  let n = on(t.getFullYear());
+  if (n < t) n = on(t.getFullYear() + 1);
+  return { days: Math.round((n - t) / 864e5), age: n.getFullYear() - y, date: n };
+}
+function phone(s) {
+  let x = (s || '').replace(/\D/g, '');
+  if (x.startsWith('00')) x = x.slice(2);
+  else if (x.startsWith('0')) x = '90' + x.slice(1);
+  else if (x.length === 10 && x.startsWith('5')) x = '90' + x;
+  return x;
+}
+const MSG = {
+  a: 'İyi ki doğdun {ad}! Nice mutlu yıllara 🎉',
+  f: 'Canım {ad}, doğum günün kutlu olsun! İyi ki varsın ❤️',
+  w: 'Sayın {ad}, doğum gününüzü kutlar, sağlıklı ve mutlu bir yıl dilerim.'
+};
+let editing = -1;
+function reset() {
+  editing = -1; $('f').reset();
+  $('ok').textContent = 'Kişi ekle'; $('cancel').hidden = true;
+}
+function edit(i) {
+  const p = people[i];
+  editing = i;
+  $('n').value = p.name; $('d').value = p.date; $('t').value = p.phone || '';
+  $('k').value = p.kind || 'a'; $('g').value = p.gift || '';
+  $('ok').textContent = 'Değişikliği kaydet'; $('cancel').hidden = false;
+  window.scrollTo(0, 0);
+}
+function picked(name, num) {
+  $('n').value = name.slice(0, 40); $('t').value = num;
+}
+function el(tag, text) { const e = document.createElement(tag); if (text) e.textContent = text; return e; }
+function render() {
+  const rows = people.map((p, i) => ({ p, i, ...next(p.date) })).sort((a, b) => a.days - b.days);
+  $('sum').textContent = rows.length ? people.length + ' kişi · en yakını ' + (rows[0].days ? rows[0].days + ' gün sonra' : 'bugün') : 'İlk kişiyi ekle';
+  $('list').replaceChildren(...rows.map(r => {
+    const li = el('li'), send = el('button', r.p.phone ? 'WhatsApp ile kutla' : 'Mesaj gönder'), del = el('button', 'Sil');
+    if (r.days <= 7) li.className = 'soon';
+    del.className = 'del';
+    send.onclick = () => App.send(phone(r.p.phone), MSG[r.p.kind || 'a'].replace('{ad}', () => r.p.name));
+    del.onclick = () => {
+      if (del.textContent === 'Sil') { del.textContent = 'Emin misin? Sil'; return; }
+      people.splice(r.i, 1); reset(); save(); render();
+    };
+    const when = r.date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+    li.append(el('b', r.p.name), el('p', (r.days ? r.days + ' gün kaldı' : 'Bugün 🎉') + ' · ' + when + ' · ' + r.age + ' yaş'));
+    if (r.p.gift) li.append(el('p', '🎁 ' + r.p.gift));
+    const change = el('button', 'Düzenle');
+    change.className = 'del';
+    change.onclick = () => edit(r.i);
+    li.append(send, change, del);
+    return li;
+  }));
+}
+for (let i = 0; i < 24; i++) $('h').add(new Option(String(i).padStart(2, '0') + ':00', i));
+$('h').value = App.hour();
+const boxes = [...document.querySelectorAll('.c input')], chosen = App.days().split(',');
+const apply = () => App.settings(boxes.filter(b => b.checked).map(b => b.value).join(','), Number($('h').value));
+boxes.forEach(b => { b.checked = chosen.includes(b.value); b.onchange = apply; });
+$('h').onchange = apply;
+$('f').onsubmit = e => {
+  e.preventDefault();
+  const name = $('n').value.trim(), date = $('d').value;
+  if (!name || !date || new Date(date) > new Date()) return;
+  const p = { name, date, phone: $('t').value.trim(), kind: $('k').value, gift: $('g').value.trim() };
+  if (editing < 0) people.push(p); else people[editing] = p;
+  save(); reset(); render();
+};
+$('cancel').onclick = reset;
+$('pick').onclick = () => App.pick();
+$('share').onclick = () => App.send('', 'Doğum günlerini unutmamak için bir uygulama yaptım 🎂 Dener misin? https://github.com/cemrehesaptora-stack/Dogum-gunu/releases/latest/download/app-debug.apk');
+function account() {
+  const mail = App.email();
+  $('who').textContent = mail ? mail + ' ile giriş yapıldı.' : 'Giriş yapmadan da kullanabilirsin.';
+  $('in').hidden = !!mail; $('out').hidden = !mail; $('drop').hidden = !mail;
+  $('drop').textContent = 'Hesabımı ve yedeğimi sil';
+}
+function reload() { people = JSON.parse(App.load()); reset(); render(); }
+$('in').onclick = () => App.signIn();
+$('out').onclick = () => App.signOut();
+$('drop').onclick = () => {
+  if ($('drop').textContent !== 'Emin misin? Sil') { $('drop').textContent = 'Emin misin? Sil'; return; }
+  App.deleteAccount();
+};
+account();
+render();
+</script>
+</html>

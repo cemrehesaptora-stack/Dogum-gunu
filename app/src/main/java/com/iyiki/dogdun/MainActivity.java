@@ -1,0 +1,140 @@
+package com.iyiki.dogdun;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.ContactsContract.CommonDataKinds.Phone;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebView;
+import android.widget.Toast;
+import org.json.JSONObject;
+
+public class MainActivity extends Activity {
+    private WebView web;
+    private Account account;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        web = new WebView(this);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.setWebChromeClient(new WebChromeClient());
+        account = new Account(this, web);
+        web.addJavascriptInterface(new Bridge(), "App");
+        web.loadUrl("file:///android_asset/index.html");
+        setContentView(web);
+        if (Build.VERSION.SDK_INT >= 33) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+        }
+        Reminder.schedule(this);
+        Reminder.check(this);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        web.evaluateJavascript("window.render && render()", null);
+        Reminder.check(this);
+        account.sync();
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        if (code != 2 || result != RESULT_OK || data == null) return;
+        String[] columns = {Phone.DISPLAY_NAME, Phone.NUMBER};
+        try (Cursor c = getContentResolver().query(data.getData(), columns, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                web.evaluateJavascript("picked(" + JSONObject.quote(c.getString(0)) + ","
+                        + JSONObject.quote(c.getString(1)) + ")", null);
+            }
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        Reminder.check(this);
+    }
+
+    class Bridge {
+        @JavascriptInterface
+        public void pick() {
+            try {
+                startActivityForResult(new Intent(Intent.ACTION_PICK, Phone.CONTENT_URI), 2);
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                        "Rehber açılamadı", Toast.LENGTH_SHORT).show());
+            }
+        }
+
+        @JavascriptInterface
+        public String load() {
+            return getSharedPreferences("dg", MODE_PRIVATE).getString("people", "[]");
+        }
+
+        @JavascriptInterface
+        public void save(String json) {
+            getSharedPreferences("dg", MODE_PRIVATE).edit().putString("people", json).apply();
+            Reminder.check(MainActivity.this);
+            Account.push(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String email() {
+            return account.email();
+        }
+
+        @JavascriptInterface
+        public void signIn() {
+            runOnUiThread(account::signIn);
+        }
+
+        @JavascriptInterface
+        public void signOut() {
+            runOnUiThread(account::signOut);
+        }
+
+        @JavascriptInterface
+        public void deleteAccount() {
+            runOnUiThread(account::delete);
+        }
+
+        @JavascriptInterface
+        public String days() {
+            return getSharedPreferences("dg", MODE_PRIVATE).getString("days", "7,3,1");
+        }
+
+        @JavascriptInterface
+        public int hour() {
+            return getSharedPreferences("dg", MODE_PRIVATE).getInt("hour", 10);
+        }
+
+        @JavascriptInterface
+        public void settings(String days, int hour) {
+            getSharedPreferences("dg", MODE_PRIVATE).edit()
+                    .putString("days", days).putInt("hour", hour).apply();
+            Reminder.schedule(MainActivity.this);
+            Reminder.check(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void send(String phone, String text) {
+            if (!phone.isEmpty()) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://wa.me/" + phone + "?text=" + Uri.encode(text))));
+                    return;
+                } catch (Exception e) {
+                    android.util.Log.e("dg", "wa", e);
+                }
+            }
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_TEXT, text);
+            startActivity(Intent.createChooser(send, "Mesajı gönder"));
+        }
+    }
+}
