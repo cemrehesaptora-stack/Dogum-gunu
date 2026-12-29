@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>İyi ki Doğdun</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:sans-serif;background:#f3f4fb;color:#1c1b3a;margin:0 auto;padding:16px;max-width:460px}
+header{background:linear-gradient(135deg,#4b3fd1,#8b5cf6);color:#fff;border-radius:20px;padding:20px;margin-bottom:14px}
+h1{margin:0;font-size:24px}
+form,#msg{background:#fff;border-radius:16px;padding:16px}
+input{width:100%;font-size:16px;padding:10px;margin:4px 0 14px;border:1px solid #dcdcef;border-radius:8px}
+button{width:100%;font-size:17px;border:0;border-radius:10px;padding:14px;background:#4b3fd1;color:#fff}
+small{display:block;margin-top:12px;color:#6b6a85}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark}body{background:#12111f;color:#ececf8}form,#msg{background:#1d1c30}input{background:#27263d;color:#ececf8;border-color:#3b3a58}small{color:#a9a8c4}}
+</style>
+<header><h1>İyi ki Doğdun 🎂</h1><p id="ask">Doğum günün ne zaman?</p></header>
+<form id="f">
+  <label>Adın<input id="n" required maxlength="40" autocomplete="name"></label>
+  <label>Doğum tarihin<input id="d" type="date" min="1900-01-01" required></label>
+  <button id="ok">Gönder</button>
+  <small>Adın ve doğum tarihin, sana bu linki gönderen kişinin kutlama listesine gider. Veriler Google Firebase'de tutulur.</small>
+</form>
+<p id="msg" hidden></p>
+<script>
+const $ = id => document.getElementById(id);
+const q = new URLSearchParams(location.search), key = q.get('k') || '';
+const API = 'https://firestore.googleapis.com/v1/projects/iyi-ki-dogdun-545f7/databases/(default)/documents/invites/';
+const KEY = 'AIzaSyAoFU07H67zxQ5SYnoy5T85XJmag4ILLB8';
+const say = text => { $('msg').textContent = text; $('msg').hidden = false; };
+const who = (q.get('n') || '').slice(0, 30);
+if (who) $('ask').textContent = who + ' doğum gününü unutmak istemiyor. Ne zaman?';
+$('d').max = new Date().toISOString().slice(0, 10);
+if (!/^[A-Za-z0-9]{10,128}$/.test(key)) { $('f').hidden = true; say('Bu link eksik. Gönderen kişiden yeniden iste.'); }
+$('f').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('n').value.trim(), date = $('d').value;
+  if (!name || !date) return;
+  $('ok').disabled = true; $('msg').hidden = true;
+  try {
+    const res = await fetch(API + key + '/entries?key=' + KEY, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: { name: { stringValue: name }, date: { stringValue: date } } })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    $('f').hidden = true;
+    say('Gönderildi 🎉 Teşekkürler!');
+  } catch (err) {
+    $('ok').disabled = false;
+    say('Gönderilemedi (' + err.message + '). İnternetini kontrol edip tekrar dene.');
+  }
+};
+</script>
+</html>

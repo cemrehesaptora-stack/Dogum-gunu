@@ -3,6 +3,7 @@ package com.iyiki.dogdun;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.CancellationSignal;
 import android.util.Log;
 import android.webkit.WebView;
@@ -21,7 +22,9 @@ import com.google.firebase.auth.AuthCredential;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.GoogleAuthProvider;
+import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Source;
 import java.util.HashMap;
@@ -77,6 +80,47 @@ class Account {
         return u == null ? "" : String.valueOf(u.getEmail());
     }
 
+    private static CollectionReference entries(FirebaseUser u) {
+        return FirebaseFirestore.getInstance().collection("invites")
+                .document(u.getUid()).collection("entries");
+    }
+
+    /** Yedek oluşmadan boş döner; web sayfası yalnız yedeği olan hesaba yazabilir. */
+    String inviteLink() {
+        FirebaseUser u = user();
+        if (u == null || !u.getUid().equals(prefs(activity).getString("synced", ""))) return "";
+        String name = u.getDisplayName() == null ? "" : u.getDisplayName().split(" ")[0];
+        return "https://cemrehesaptora-stack.github.io/Dogum-gunu/?k=" + u.getUid()
+                + "&n=" + Uri.encode(name);
+    }
+
+    private void fetchInvites() {
+        FirebaseUser u = user();
+        if (u == null) return;
+        entries(u).limit(50).get(Source.SERVER)
+                .addOnSuccessListener(found -> {
+                    JSONArray list = new JSONArray();
+                    try {
+                        for (DocumentSnapshot d : found.getDocuments()) {
+                            list.put(new JSONObject().put("id", d.getId())
+                                    .put("name", d.getString("name"))
+                                    .put("date", d.getString("date")));
+                        }
+                    } catch (JSONException e) {
+                        Log.e("dg", "invites", e);
+                    }
+                    web.evaluateJavascript("window.invites && invites(" + list + ")", null);
+                })
+                .addOnFailureListener(e -> Log.e("dg", "invites", e));
+    }
+
+    void dropInvite(String id) {
+        FirebaseUser u = user();
+        if (u == null) return;
+        entries(u).document(id).delete()
+                .addOnFailureListener(e -> Log.e("dg", "invite", e));
+    }
+
     /** Buluttaki liste bir kez okunup birleştirilmeden üzerine yazılmaz. */
     static void push(Context c) {
         FirebaseUser u = user();
@@ -90,6 +134,7 @@ class Account {
         if (u == null) return;
         if (u.getUid().equals(prefs(activity).getString("synced", ""))) {
             push(activity);
+            fetchInvites();
             return;
         }
         doc(u).get(Source.SERVER)
@@ -104,6 +149,7 @@ class Account {
                         web.evaluateJavascript("reload()", null);
                         Reminder.check(activity);
                         toast("Yedekleme açık");
+                        fetchInvites();
                     } catch (JSONException e) {
                         Log.e("dg", "merge", e);
                         toast("Yedek okunamadı");
@@ -157,6 +203,9 @@ class Account {
             u.reauthenticate(credential)
                     .addOnSuccessListener(a -> {
                         prefs(activity).edit().remove("synced").apply();
+                        entries(u).get().addOnSuccessListener(found -> {
+                            for (DocumentSnapshot d : found.getDocuments()) d.getReference().delete();
+                        });
                         doc(u).delete()
                                 .addOnSuccessListener(b -> u.delete()
                                         .addOnSuccessListener(x -> {

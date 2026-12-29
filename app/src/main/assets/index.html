@@ -34,6 +34,9 @@ html.dark{color-scheme:dark}
 .dark li.soon{background:#3a3016;border-color:#c99a2e}
 .dark #new{background:#16301f;border-color:#2f8f55}
 .dark .shop{background:#3a3016;color:#ffe9ad}
+#invite{width:100%;margin:0 0 12px}
+.req{background:#dcf7e3;border-radius:16px;padding:14px;margin:0 0 10px}
+.dark .req{background:#16301f}
 #add{width:100%;font-size:18px;padding:15px;margin:0 0 12px}
 .tools{display:flex;gap:8px}
 .tools input{flex:2;min-width:0}.tools select{flex:1;min-width:0}
@@ -47,13 +50,16 @@ html.dark{color-scheme:dark}
 .past summary{font-weight:normal}
 .dark .past{background:transparent}
 </style>
-<header><h1>İyi ki Doğdun 🎂</h1><small>Sürüm 12</small><p id="sum"></p></header>
+<header><h1>İyi ki Doğdun 🎂</h1><small>Sürüm 13</small><p id="sum"></p></header>
 <div id="new" hidden>
   <b>Yeni sürüm hazır 🎉</b>
   <p>Listen silinmez, üstüne kurulur.</p>
   <button type="button" id="get">⬇️ İndir ve güncelle</button>
 </div>
 <button type="button" id="add">➕ Kişi ekle</button>
+<button type="button" id="invite" class="del">🔗 Davet linki gönder</button>
+<p class="hint" id="invite-note" hidden>Davet linki için önce aşağıdaki ☁️ Hesap bölümünden Google ile giriş yap.</p>
+<div id="invited"></div>
 <form id="f" hidden>
   <button type="button" class="del" id="pick">📇 Rehberden seç</button>
   <img id="face" alt="Seçilen fotoğraf" hidden>
@@ -92,12 +98,13 @@ html.dark{color-scheme:dark}
 <details>
   <summary>☁️ Hesap ve yedekleme</summary>
   <p id="who"></p>
-  <p><small>Giriş yaparsan listen (isim, doğum tarihi, numara, hediye notu ve geçmişi) Google Firebase'de saklanır. Fotoğraflar yedeklenmez, yalnız bu telefonda kalır.</small></p>
+  <p><small>Giriş yaparsan listen (isim, doğum tarihi, numara, hediye notu ve geçmişi) Google Firebase'de saklanır. Fotoğraflar yedeklenmez, yalnız bu telefonda kalır. Giriş yaparsan e-posta adresin uygulamanın geliştiricisine görünür.</small></p>
   <button id="in">Google ile giriş yap</button>
   <button id="out" class="del">Çıkış yap</button>
   <button id="drop" class="del">Hesabımı ve yedeğimi sil</button>
 </details>
 <button id="share">💌 Arkadaşına öner</button>
+<p class="hint">Uygulamanın kaç kişi tarafından kullanıldığını görmek için isimsiz kullanım istatistiği toplanır (Google Analytics). Listendeki bilgiler buraya gönderilmez.</p>
 <script>
 const $ = id => document.getElementById(id);
 let people = JSON.parse(App.load());
@@ -364,8 +371,38 @@ $('msg').oninput = () => {
 preview(); ideas();
 $('pick').onclick = () => App.pick();
 $('share').onclick = () => App.send('', 'Doğum günlerini unutmamak için bir uygulama yaptım 🎂 Dener misin? https://github.com/cemrehesaptora-stack/Dogum-gunu/releases/latest/download/app-debug.apk');
+// Davet sayfasından gelen istekler; onaylanmadan listeye girmez.
+const realDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && s >= '1900-01-01' && new Date(s) <= new Date()
+  && new Date(s).toISOString().slice(0, 10) === s;
+function invites(list) {
+  $('invited').replaceChildren(...list.map(x => {
+    const name = String(x.name || '').trim().slice(0, 40), date = String(x.date || '');
+    if (!name || !realDate(date)) { App.dropInvite(x.id); return ''; }
+    const box = el('div'), yes = el('button', 'Ekle'), no = el('button', 'Reddet');
+    const when = new Date(date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+    box.className = 'req';
+    no.className = 'del';
+    const done = () => { App.dropInvite(x.id); box.remove(); };
+    yes.onclick = () => {
+      if (!people.some(p => p.name === name && p.date === date)) {
+        people.push({ name, date, phone: '', kind: 'a', gift: '' });
+        save(); render();
+      }
+      done();
+    };
+    no.onclick = done;
+    box.append(el('b', '💌 ' + name), el('p', when + ' · listene eklensin mi?'), yes, no);
+    return box;
+  }));
+}
+$('invite').onclick = () => {
+  const url = App.inviteLink();
+  $('invite-note').hidden = !!url;
+  if (url) App.send('', 'Doğum gününü unutmak istemiyorum 🎂 Buraya yazar mısın? ' + url);
+};
 function account() {
   const mail = App.email();
+  if (mail) $('invite-note').hidden = true; else $('invited').replaceChildren();
   $('who').textContent = mail ? mail + ' ile giriş yapıldı.' : 'Giriş yapmadan da kullanabilirsin.';
   $('in').hidden = !!mail; $('out').hidden = !mail; $('drop').hidden = !mail;
   $('drop').textContent = 'Hesabımı ve yedeğimi sil';

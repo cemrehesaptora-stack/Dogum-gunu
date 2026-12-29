@@ -187,6 +187,16 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String inviteLink() {
+            return account.inviteLink();
+        }
+
+        @JavascriptInterface
+        public void dropInvite(String id) {
+            runOnUiThread(() -> account.dropInvite(id));
+        }
+
+        @JavascriptInterface
         public void photo() {
             try {
                 Intent pick = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*");
