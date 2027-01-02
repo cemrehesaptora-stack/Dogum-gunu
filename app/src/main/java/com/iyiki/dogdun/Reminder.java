@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Calendar;
@@ -22,6 +23,15 @@ public class Reminder extends BroadcastReceiver {
         check(c);
         PendingResult pending = goAsync();
         Update.check(c, pending::finish);
+    }
+
+    /** index.html içindeki phone() ile aynı kural. */
+    private static String phone(String raw) {
+        String x = raw.replaceAll("\\D", "");
+        if (x.startsWith("00")) return x.substring(2);
+        if (x.startsWith("0")) return "90" + x.substring(1);
+        if (x.length() == 10 && x.startsWith("5")) return "90" + x;
+        return x;
     }
 
     static void schedule(Context c) {
@@ -76,7 +86,19 @@ public class Reminder extends BroadcastReceiver {
                         .setContentIntent(open)
                         .setAutoCancel(true);
                 if (days == 0) {
-                    note.addAction(new Notification.Action.Builder(null, "Kutla 🎉", open).build());
+                    String phone = phone(person.optString("phone"));
+                    String say = person.optString("say");
+                    if (phone.isEmpty() || say.isEmpty()) {
+                        note.addAction(new Notification.Action.Builder(null, "Kutla 🎉", open).build());
+                    } else {
+                        // Uygulamaya uğramadan, hazır mesajla WhatsApp açılır.
+                        Intent wa = new Intent(Intent.ACTION_VIEW, Uri.parse(
+                                "https://wa.me/" + phone + "?text=" + Uri.encode(say)));
+                        note.addAction(new Notification.Action.Builder(null, "WhatsApp'tan kutla 🎉",
+                                PendingIntent.getActivity(c, key.hashCode(), wa,
+                                        PendingIntent.FLAG_IMMUTABLE
+                                                | PendingIntent.FLAG_UPDATE_CURRENT)).build());
+                    }
                 }
                 nm.notify(key.hashCode(), note.build());
                 prefs.edit().putBoolean(key, true).apply();

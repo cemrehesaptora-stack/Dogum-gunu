@@ -3,6 +3,7 @@ package com.iyiki.dogdun;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.database.Cursor;
 import android.net.Uri;
@@ -106,6 +107,56 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    private void readContacts() {
+        new Thread(() -> {
+            try {
+                String list = Contacts.birthdays(getContentResolver()).toString();
+                runOnUiThread(() -> web.evaluateJavascript("imported(" + list + ")", null));
+            } catch (Exception e) {
+                android.util.Log.e("dg", "contacts", e);
+                runOnUiThread(() -> Toast.makeText(this, "Rehber okunamadı",
+                        Toast.LENGTH_SHORT).show());
+            }
+        }).start();
+    }
+
+    private boolean filming;
+
+    private void film(String name, String message, String photo) {
+        if (filming) return;
+        filming = true;
+        Toast.makeText(this, "Video hazırlanıyor, biraz bekle 🎬", Toast.LENGTH_LONG).show();
+        new Thread(() -> {
+            File file = new File(getCacheDir(), "kutlama.mp4");
+            try {
+                Video.make(file, name, message, photo);
+                runOnUiThread(() -> share(file, "video/mp4", "Videoyu gönder"));
+            } catch (Exception e) {
+                android.util.Log.e("dg", "video", e);
+                runOnUiThread(() -> Toast.makeText(this, "Video oluşturulamadı: " + e.getMessage(),
+                        Toast.LENGTH_LONG).show());
+            }
+            runOnUiThread(() -> {
+                filming = false;
+                web.evaluateJavascript("window.filmed && filmed()", null);
+            });
+        }).start();
+    }
+
+    private void share(File file, String type, String title) {
+        try {
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".files", file);
+            Intent send = new Intent(Intent.ACTION_SEND).setType(type)
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(ClipData.newRawUri("kutlama", uri));
+            startActivity(Intent.createChooser(send, title));
+        } catch (Exception e) {
+            android.util.Log.e("dg", "share", e);
+            Toast.makeText(this, "Paylaşılamadı", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     @Override
     public void onBackPressed() {
         web.evaluateJavascript("window.goBack ? goBack() : false", handled -> {
@@ -115,10 +166,35 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code == 4) {
+            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+                readContacts();
+            } else {
+                Toast.makeText(this, "Rehber izni verilmedi", Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
         Reminder.check(this);
     }
 
     class Bridge {
+        @JavascriptInterface
+        public void importContacts() {
+            runOnUiThread(() -> {
+                if (checkSelfPermission("android.permission.READ_CONTACTS")
+                        == PackageManager.PERMISSION_GRANTED) {
+                    readContacts();
+                } else {
+                    requestPermissions(new String[]{"android.permission.READ_CONTACTS"}, 4);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void video(String name, String message, String photo) {
+            runOnUiThread(() -> film(name, message, photo));
+        }
+
         @JavascriptInterface
         public void pick() {
             try {
